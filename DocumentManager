@@ -1,0 +1,113 @@
+#include <iostream>
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <unordered_set>
+
+struct Document {
+    std::string name;
+    int id;
+    int license_limit;
+    int borrowed_count;
+};
+
+class DocumentManager {
+public:
+    // Adds a new document to the collection.
+    void addDocument(std::string name, int id, int license_limit) {
+        if (documents_.find(id) == documents_.end()) {
+            documents_[id] = {name, id, license_limit, 0};
+            name_to_id_[name] = id;
+        }
+    }
+
+    // Adds a new patron to the system.
+    void addPatron(int patronID) {
+        patrons_.insert(patronID);
+    }
+
+    // Searches for a document by its name.
+    int search(std::string name) {
+        if (name_to_id_.count(name)) {
+            return name_to_id_[name];
+        }
+        return 0;
+    }
+
+    // Borrows a document for a patron.
+    bool borrowDocument(int docid, int patronID) {
+
+        if (documents_.find(docid) == documents_.end() || patrons_.find(patronID) == patrons_.end()) {
+            return false;
+        }
+
+        auto& doc = documents_[docid];
+
+        if (doc.borrowed_count >= doc.license_limit) {
+            return false;
+        }
+
+        if (borrowed_docs_[docid].count(patronID)) {
+            return false; // Patron has already borrowed this document
+        }
+
+        doc.borrowed_count++;
+        borrowed_docs_[docid].insert(patronID);
+        return true;
+    }
+
+    // Returns a document from a patron.
+    void returnDocument(int docid, int patronID) {
+        if (documents_.find(docid) != documents_.end() && patrons_.find(patronID) != patrons_.end()) {
+            if (borrowed_docs_.count(docid) && borrowed_docs_[docid].count(patronID)) {
+                documents_[docid].borrowed_count--;
+                borrowed_docs_[docid].erase(patronID);
+            }
+        }
+    }
+
+private:
+    std::unordered_map<int, Document> documents_;
+    std::unordered_map<std::string, int> name_to_id_;
+    std::unordered_set<int> patrons_;
+    std::unordered_map<int, std::unordered_set<int>> borrowed_docs_;
+};
+
+
+void testDocumentManager() {
+    DocumentManager dm;
+
+    // Add documents and patrons
+    dm.addDocument("The C++ Programming Language", 101, 3);
+    dm.addDocument("A Tour of C++", 102, 2);
+    dm.addPatron(1);
+    dm.addPatron(2);
+    dm.addPatron(3);
+    dm.addPatron(4);
+
+    // Test search
+    std::cout << "Searching for 'A Tour of C++': " << dm.search("A Tour of C++") << std::endl;
+    std::cout << "Searching for 'Non-existent Book': " << dm.search("Non-existent Book") << std::endl;
+
+    // Test borrowing
+    std::cout << "Patron 1 borrows doc 101: " << (dm.borrowDocument(101, 1) ? "Success" : "Failed") << std::endl;
+    std::cout << "Patron 2 borrows doc 101: " << (dm.borrowDocument(101, 2) ? "Success" : "Failed") << std::endl;
+    std::cout << "Patron 3 borrows doc 101: " << (dm.borrowDocument(101, 3) ? "Success" : "Failed") << std::endl;
+    // This one should fail as the license limit is reached
+    std::cout << "Patron 4 borrows doc 101: " << (dm.borrowDocument(101, 4) ? "Success" : "Failed") << std::endl;
+
+    // Test returning
+    dm.returnDocument(101, 1);
+    std::cout << "Patron 1 returned doc 101." << std::endl;
+
+    std::cout << "Patron 4 borrows doc 101 again: " << (dm.borrowDocument(101, 4) ? "Success" : "Failed") << std::endl;
+
+    // Test borrowing a non-existent document or by an invalid patron
+    std::cout << "Patron 1 borrows doc 999: " << (dm.borrowDocument(999, 1) ? "Success" : "Failed") << std::endl;
+    std::cout << "Patron 99 borrows doc 101: " << (dm.borrowDocument(101, 99) ? "Success" : "Failed") << std::endl;
+}
+
+int main() {
+    testDocumentManager();
+    return 0;
+}
